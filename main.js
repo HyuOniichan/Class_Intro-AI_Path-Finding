@@ -9,6 +9,12 @@ let showWeights = false;
 let movingObstacles = false;
 let movingInterval = null;
 
+// Visibility settings
+const VISIBILITY_SIZE = 5; // Size of the visibility square (radius from center)
+let showFullMap = true; // Toggle between full map and visibility mode
+let currentPos = null; // Current position during step-by-step movement
+let visibleCells = new Set(); // Set of currently visible cell coordinates
+
 // Grid data
 const grid = [];
 let start = {
@@ -33,6 +39,10 @@ function makeGrid(rows, cols) {
 	wrapper.style.gridTemplateColumns = `repeat(${cols}, ${cellSize}px)`;
 	wrapper.style.width = cols * (cellSize + 1) + "px";
 	wrapper.style.height = rows * (cellSize + 1) + "px";
+	
+	// Reset visibility state
+	currentPos = null;
+	visibleCells.clear();
 	for (let r = 0; r < rows; r++) {
 		grid[r] = [];
 		for (let c = 0; c < cols; c++) {
@@ -160,9 +170,15 @@ function renderSpecials() {
 			cell.el.classList.remove("start", "end", "path", "open", "closed");
 			cell.el.classList.add("empty");
 			updateCellOverlay(cell);
+			updateCellVisibility(cell);
 		}
 	grid[start.r][start.c].el.classList.add("start");
 	grid[end.r][end.c].el.classList.add("end");
+	
+	// Update current position marker if in visibility mode
+	if (!showFullMap && currentPos) {
+		grid[currentPos.r][currentPos.c].el.classList.add("current");
+	}
 }
 
 // Random map
@@ -224,6 +240,20 @@ document.getElementById("movingObs").onclick = () => {
 	if (movingObstacles) startMovingObstacles();
 	else stopMovingObstacles();
 };
+
+// Visibility toggle
+document.getElementById("toggleVisibility").onclick = () => {
+    showFullMap = !showFullMap;
+    if (!showFullMap && currentPos === null) {
+        currentPos = { ...start };
+        updateVisibility(currentPos);
+    }
+    for (let r = 0; r < ROWS; r++) {
+        for (let c = 0; c < COLS; c++) {
+            updateCellVisibility(grid[r][c]);
+        }
+    }
+};
 let mobPositions = [];
 
 function startMovingObstacles() {
@@ -267,12 +297,48 @@ function startMovingObstacles() {
 			grid[m.r][m.c].obs = true;
 			grid[m.r][m.c].el.className = "cell obstacle";
 		});
+		
+		// Update visibility if in restricted mode
+		if (!showFullMap && currentPos) {
+			updateVisibility(currentPos);
+			for (let r = 0; r < ROWS; r++) {
+				for (let c = 0; c < COLS; c++) {
+					updateCellVisibility(grid[r][c]);
+				}
+			}
+		}
 	}, 600);
 }
 
 function stopMovingObstacles() {
 	clearInterval(movingInterval);
 	movingInterval = null;
+}
+
+// Visibility functions
+function updateVisibility(center) {
+    visibleCells.clear();
+    for (let dr = -VISIBILITY_SIZE; dr <= VISIBILITY_SIZE; dr++) {
+        for (let dc = -VISIBILITY_SIZE; dc <= VISIBILITY_SIZE; dc++) {
+            const r = center.r + dr;
+            const c = center.c + dc;
+            if (r >= 0 && r < ROWS && c >= 0 && c < COLS) {
+                visibleCells.add(`${r},${c}`);
+            }
+        }
+    }
+}
+
+function isVisible(r, c) {
+    return showFullMap || visibleCells.has(`${r},${c}`);
+}
+
+function updateCellVisibility(cell) {
+    if (isVisible(cell.r, cell.c)) {
+        cell.el.style.opacity = "1";
+    } else {
+        cell.el.style.opacity = "0.2";
+    }
 }
 
 // Algorithms
@@ -453,6 +519,51 @@ async function dijkstra() {
 	}
 }
 
+async function localAstar(start, visibleOnly = true) {
+    const hfn = heuristicFn("manhattan");
+    const g = Array.from({ length: ROWS }, () => Array(COLS).fill(Infinity));
+    const f = Array.from({ length: ROWS }, () => Array(COLS).fill(Infinity));
+    const prev = Array.from({ length: ROWS }, () => Array(COLS).fill(null));
+    const open = new PQ();
+    
+    g[start.r][start.c] = 0;
+    f[start.r][start.c] = hfn(start, end);
+    open.push(start, f[start.r][start.c]);
+    
+    let bestMove = null;
+    let bestF = Infinity;
+    
+    while (!open.empty()) {
+        const cur = open.pop();
+        
+        // If this node is better than our current best and it's a neighbor of start
+        if (f[cur.r][cur.c] < bestF && neighbors(start.r, start.c).some(n => n.r === cur.r && n.c === cur.c)) {
+            bestMove = cur;
+            bestF = f[cur.r][cur.c];
+        }
+        
+        if (cur.r === end.r && cur.c === end.c) {
+            return cur; // Found path to end
+        }
+        
+        for (const n of neighbors(cur.r, cur.c)) {
+            // Skip if not visible and we're in visibility mode
+            if (visibleOnly && !isVisible(n.r, n.c)) continue;
+            if (grid[n.r][n.c].obs) continue;
+            
+            const tentative = g[cur.r][cur.c] + (grid[n.r][n.c].weight || 1);
+            if (tentative < g[n.r][n.c]) {
+                g[n.r][n.c] = tentative;
+                f[n.r][n.c] = tentative + hfn(n, end);
+                prev[n.r][n.c] = cur;
+                open.push(n, f[n.r][n.c]);
+            }
+        }
+    }
+    
+    return bestMove; // Return best neighbor if no path to end
+}
+
 async function astar(heurType) {
 	const hfn = heuristicFn(heurType);
 	const g = Array.from(
@@ -529,8 +640,57 @@ function reconstruct(prev, cost) {
 }
 
 // Buttons
+// Step-by-step movement with visibility
+async function moveWithVisibility() {
+    if (!currentPos) {
+        currentPos = { ...start };
+    }
+    
+    // Clear previous visualization
+    for (let r = 0; r < ROWS; r++) {
+        for (let c = 0; c < COLS; c++) {
+            grid[r][c].el.classList.remove("open", "closed", "path");
+        }
+    }
+    
+    // Update visibility from current position
+    updateVisibility(currentPos);
+    for (let r = 0; r < ROWS; r++) {
+        for (let c = 0; c < COLS; c++) {
+            updateCellVisibility(grid[r][c]);
+        }
+    }
+    
+    // Get next move using local A*
+    const nextMove = await localAstar(currentPos, !showFullMap);
+    
+    if (nextMove) {
+        // Update position
+        currentPos = { ...nextMove };
+        grid[currentPos.r][currentPos.c].el.classList.add("current");
+        
+        // If we reached the end, celebrate!
+        if (currentPos.r === end.r && currentPos.c === end.c) {
+            alert("Goal reached!");
+            return;
+        }
+        
+        // Schedule next move
+        const delay = 200 - +document.getElementById("speedRange").value;
+        setTimeout(moveWithVisibility, delay);
+    } else {
+        alert("No valid move found!");
+    }
+}
+
 document.getElementById("startBtn").onclick = () => {
-	if (!runState.running) runAlgorithm();
+    if (!runState.running) {
+        if (!showFullMap) {
+            moveWithVisibility();
+        } else {
+            runAlgorithm();
+        }
+    }
 };
 document.getElementById("pauseBtn").onclick = () => {
 	runState.paused = !runState.paused;

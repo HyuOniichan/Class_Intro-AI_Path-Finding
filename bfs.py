@@ -4,13 +4,13 @@
 
 from maze import Maze
 
-NUM_ROW = 15
-NUM_COL = 15
+NUM_ROW = 30
+NUM_COL = 47
 START_POS = (1, 1)
 END_POS = (NUM_ROW-2, NUM_COL-2)
 
 new_maze = Maze(NUM_ROW, NUM_COL, START_POS, END_POS)
-new_maze.generate_maze(probability=0.2)
+new_maze.generate_maze(probability=0.3)
 
 
 def bfs(maze, start_pos, end_pos):
@@ -75,7 +75,7 @@ def bfs(maze, start_pos, end_pos):
 # print(bfs_path)
 
 
-bfs_path, bfs_performance = new_maze.measure_performance(
+bfs_path, bfs_performance, bfs_std = new_maze.measure_performance(
     bfs,
     new_maze.maze, START_POS, END_POS,
     repeat=1000
@@ -86,4 +86,7 @@ print(bfs_path)
 new_maze.display_better_maze(path=bfs_path)
 
 print(bfs_performance)
-# ~ 0.00025
+print(bfs_std)
+
+# 0.012861469399998895
+# 0.0037447123218744246

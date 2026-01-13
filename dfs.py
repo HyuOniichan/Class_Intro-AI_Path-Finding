@@ -1,12 +1,13 @@
 from maze import Maze
 
-NUM_ROW = 15
-NUM_COL = 15
+NUM_ROW = 30
+NUM_COL = 47
 START_POS = (1, 1)
 END_POS = (NUM_ROW-2, NUM_COL-2)
 
 new_maze = Maze(NUM_ROW, NUM_COL, START_POS, END_POS)
-new_maze.generate_maze()
+new_maze.generate_maze(probability=0.3)
+
 
 def dfs(maze, start_pos, end_pos):
     directions = [(1,0), (0,1), (-1,0), (0,-1)]
@@ -63,7 +64,8 @@ def dfs(maze, start_pos, end_pos):
     return path
 
 
-dfs_path, dfs_perf = new_maze.measure_performance(
+
+dfs_path, dfs_performance, dfs_std = new_maze.measure_performance(
     dfs,
     new_maze.maze, START_POS, END_POS,
     repeat=1000
@@ -73,5 +75,8 @@ print(dfs_path)
 
 new_maze.display_better_maze(path=dfs_path)
 
-print(dfs_perf)
-# ~ 0.00014
+print(dfs_performance)
+print(dfs_std)
+
+# 0.009032690599997294
+# 0.0023775587641659134

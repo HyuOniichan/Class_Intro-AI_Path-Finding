@@ -216,15 +216,25 @@ class Maze:
         """
         
         start_time = time.perf_counter()
+        
+        times = []
+        
+        prev_time = start_time
 
         result = None
         
         for _ in range(repeat):
             result = algorithm(*args)
+
+            minor_time = time.perf_counter() - prev_time
+            times.append(minor_time)
+
+            prev_time = time.perf_counter()
+        
+        standard_deviation = np.std(times)
         
         end_time = time.perf_counter()
         
         avg_time = (end_time - start_time) / repeat
 
-        return result, avg_time
-            
+        return result, avg_time, standard_deviation

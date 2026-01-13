@@ -2,15 +2,15 @@ import numpy as np
 import heapq
 from maze import Maze
 
-NUM_ROW = 15
-NUM_COL = 15
+NUM_ROW = 30
+NUM_COL = 47
 START_POS = (1, 1)
 END_POS = (NUM_ROW-2, NUM_COL-2)
 
 new_maze = Maze(NUM_ROW, NUM_COL, START_POS, END_POS)
 new_maze.generate_maze(
     probability=0.3,
-    path_types=['path', 'water']
+    path_types=['path']
 )
 
 
@@ -90,7 +90,7 @@ def astar(maze, start_pos, end_pos):
 
 
 
-astar_path, astar_perf = new_maze.measure_performance(
+astar_path, astar_perf, astar_std = new_maze.measure_performance(
     astar,
     new_maze.maze, START_POS, END_POS,
     repeat=1000
@@ -105,3 +105,7 @@ new_maze.display_better_maze(path=astar_path)
 
 print(f"Execute time: {astar_perf}")
 print(f"Cost: {astar_cost}")
+print(f"Standard Deviation: {astar_std}")
+
+# Execute time: 0.00014930589999858057
+# Standard Deviation: 8.043688535383299e-05

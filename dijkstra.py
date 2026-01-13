@@ -2,13 +2,14 @@ import numpy as np
 import heapq
 from maze import Maze
 
-NUM_ROW = 15
-NUM_COL = 15
+NUM_ROW = 30
+NUM_COL = 47
 START_POS = (1, 1)
 END_POS = (NUM_ROW-2, NUM_COL-2)
 
 new_maze = Maze(NUM_ROW, NUM_COL, START_POS, END_POS)
 new_maze.generate_maze(0.3)
+
 
 def dijkstra(maze, start_pos, end_pos):
     # Params
@@ -71,7 +72,7 @@ def dijkstra(maze, start_pos, end_pos):
 
 
 
-dijkstra_path, dijkstra_perf = new_maze.measure_performance(
+dijkstra_path, dijkstra_performance, dijkstra_std = new_maze.measure_performance(
     dijkstra,
     new_maze.maze, START_POS, END_POS,
     repeat=1000
@@ -81,5 +82,9 @@ print(dijkstra_path)
 
 new_maze.display_better_maze(path=dijkstra_path)
 
-print(dijkstra_perf)
-# ~ 0.00030
+print(dijkstra_performance)
+print(dijkstra_std)
+
+
+# 0.004918405199998233
+# 0.002346478627895807
